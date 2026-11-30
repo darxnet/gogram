@@ -94,7 +94,7 @@ func genError(code int, text, description string, params *ResponseParameters) er
 
 	case http.StatusForbidden:
 		return &APIError{
-			Err:         ErrForbidden,
+			Err:         errors.Join(ErrForbidden, genErrorForbidden(description)),
 			Description: description,
 		}
 
@@ -195,7 +195,12 @@ const (
 	errTextChatNotFound         = "Bad Request: chat not found"
 	errTextFileMustBeNonEmpty   = "Bad Request: file must be non-empty"
 	errTextFrozenMethodInvalid  = "Bad Request: FROZEN_METHOD_INVALID"
+	errTextUserNotFound         = "Bad Request: user not found"
+	errTextPeerIDInvalid        = "Bad Request: PEER_ID_INVALID"
 	errTextBotBlockedByUser     = "Forbidden: bot was blocked by the user"
+	errTextUserDeactivated      = "Forbidden: user is deactivated"
+	errTextCantInitiate         = "Forbidden: bot can't initiate conversation with a user"
+	errTextCantSendToBots       = "Forbidden: bot can't send messages to bots"
 	errTextBanned               = "Contact https://t.me/BotSupport for assistance"
 	errTextConflictWithBot      = "Conflict: terminated by other getUpdates request; make sure that only one bot instance is running"
 	errTextEOF                  = "EOF"
@@ -218,6 +223,11 @@ var (
 	// (usually its owner's account) and allows only a few methods; others fail
 	// until the freeze is lifted, so retrying does not help.
 	ErrBadRequestFrozenMethodInvalid = NewError(http.StatusBadRequest, errTextFrozenMethodInvalid)
+	// ErrBadRequestUserNotFound indicates that the bot does not know this user.
+	ErrBadRequestUserNotFound = NewError(http.StatusBadRequest, errTextUserNotFound)
+	// ErrBadRequestPeerIDInvalid indicates that the bot has never seen this chat
+	// or user, or the identifier is malformed.
+	ErrBadRequestPeerIDInvalid = NewError(http.StatusBadRequest, errTextPeerIDInvalid)
 )
 
 func genErrorBadRequest(description string) error {
@@ -240,6 +250,12 @@ func genErrorBadRequest(description string) error {
 	case errTextFrozenMethodInvalid:
 		return ErrBadRequestFrozenMethodInvalid
 
+	case errTextUserNotFound:
+		return ErrBadRequestUserNotFound
+
+	case errTextPeerIDInvalid:
+		return ErrBadRequestPeerIDInvalid
+
 	default:
 		return nil
 	}
@@ -249,7 +265,51 @@ func genErrorBadRequest(description string) error {
 var (
 	// ErrForbiddenBotWasBlockedByTheUser indicates that the user blocked the bot.
 	ErrForbiddenBotWasBlockedByTheUser = NewError(http.StatusForbidden, errTextBotBlockedByUser)
+	// ErrForbiddenUserIsDeactivated indicates that the user deleted the account
+	// or Telegram banned it.
+	ErrForbiddenUserIsDeactivated = NewError(http.StatusForbidden, errTextUserDeactivated)
+	// ErrForbiddenBotCantInitiateConversation indicates that the user never
+	// started the bot.
+	ErrForbiddenBotCantInitiateConversation = NewError(http.StatusForbidden, errTextCantInitiate)
+	// ErrForbiddenBotCantSendMessagesToBots indicates that the chat is another bot.
+	ErrForbiddenBotCantSendMessagesToBots = NewError(http.StatusForbidden, errTextCantSendToBots)
 )
+
+func genErrorForbidden(description string) error {
+	switch description {
+	case errTextBotBlockedByUser:
+		return ErrForbiddenBotWasBlockedByTheUser
+
+	case errTextUserDeactivated:
+		return ErrForbiddenUserIsDeactivated
+
+	case errTextCantInitiate:
+		return ErrForbiddenBotCantInitiateConversation
+
+	case errTextCantSendToBots:
+		return ErrForbiddenBotCantSendMessagesToBots
+
+	default:
+		return nil
+	}
+}
+
+// IsRecipientUnreachable reports whether err means the bot cannot send to
+// the chat until the other side acts: any 403 (the user blocked or never
+// started the bot, deleted the account, or the bot left the group) or a 400
+// saying the bot does not know the chat (chat not found, user not found,
+// PEER_ID_INVALID, PARTICIPANT_ID_INVALID). Retrying the same call does not
+// help; another bot the user has started may still reach them.
+//
+// A misconfigured token or chat ID gives the same errors for every chat, so
+// a burst of them points at the caller rather than at the recipients.
+func IsRecipientUnreachable(err error) bool {
+	return errors.Is(err, ErrForbidden) ||
+		errors.Is(err, ErrBadRequestChatNotFound) ||
+		errors.Is(err, ErrBadRequestUserNotFound) ||
+		errors.Is(err, ErrBadRequestPeerIDInvalid) ||
+		errors.Is(err, ErrBadRequestParticipantIDInvalid)
+}
 
 // Not-found flavored errors returned by Telegram.
 var (
