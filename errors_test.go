@@ -124,10 +124,70 @@ func TestRecipientErrors(t *testing.T) {
 				t.Errorf("err.Error() = %q, want %q", got, tt.description)
 			}
 
+			// Err holds the most specific error alone, not a join.
+			var apiErr *gogram.APIError
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("err = %T, want *APIError", err)
+			}
+			want := tt.sentinel
+			if want == nil {
+				want = tt.base
+			}
+			if apiErr.Err != want { //nolint:errorlint,err113 // the exact sentinel
+				t.Errorf("APIError.Err = %v, want %v", apiErr.Err, want)
+			}
+
 			if got := gogram.IsRecipientUnreachable(err); got != tt.unreachable {
 				t.Errorf("IsRecipientUnreachable() = %v, want %v", got, tt.unreachable)
 			}
 		})
+	}
+}
+
+// Each known sentinel is a kind of the error of its status code, with the
+// same code, without wrapping it.
+func TestErrorKinds(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct{ err, kindOf error }{
+		{gogram.ErrBadRequestWrongRemoteFileIdentifierSpecified, gogram.ErrBadRequest},
+		{gogram.ErrBadRequestCantUseFileOfTypeDocumentAsPhoto, gogram.ErrBadRequest},
+		{gogram.ErrBadRequestParticipantIDInvalid, gogram.ErrBadRequest},
+		{gogram.ErrBadRequestChatNotFound, gogram.ErrBadRequest},
+		{gogram.ErrBadRequestFileMustBeNonEmpty, gogram.ErrBadRequest},
+		{gogram.ErrBadRequestFrozenMethodInvalid, gogram.ErrBadRequest},
+		{gogram.ErrBadRequestUserNotFound, gogram.ErrBadRequest},
+		{gogram.ErrBadRequestPeerIDInvalid, gogram.ErrBadRequest},
+		{gogram.ErrForbiddenBotWasBlockedByTheUser, gogram.ErrForbidden},
+		{gogram.ErrForbiddenUserIsDeactivated, gogram.ErrForbidden},
+		{gogram.ErrForbiddenBotCantInitiateConversation, gogram.ErrForbidden},
+		{gogram.ErrForbiddenBotCantSendMessagesToBots, gogram.ErrForbidden},
+		{gogram.ErrNotFoundBanned, gogram.ErrNotFound},
+		{gogram.ErrConflictWithBot, gogram.ErrConflict},
+		{gogram.ErrConflictWebhookActive, gogram.ErrConflict},
+	}
+
+	for _, tt := range tests {
+		if !errors.Is(tt.err, tt.kindOf) {
+			t.Errorf("%v is not a kind of %v", tt.err, tt.kindOf)
+		}
+
+		if errors.Is(tt.kindOf, tt.err) {
+			t.Errorf("%v matches the more specific %v", tt.kindOf, tt.err)
+		}
+
+		if got := errors.Unwrap(tt.err); got != nil {
+			t.Errorf("Unwrap(%v) = %v, want nil", tt.err, got)
+		}
+
+		var e, kind *gogram.Error
+		if !errors.As(tt.err, &e) || !errors.As(tt.kindOf, &kind) || e.Code != kind.Code {
+			t.Errorf("%v: code differs from %v", tt.err, tt.kindOf)
+		}
+	}
+
+	if errors.Is(gogram.ErrEOF, gogram.ErrBadRequest) {
+		t.Error("ErrEOF, a retry, matches ErrBadRequest")
 	}
 }
 
