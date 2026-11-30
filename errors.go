@@ -9,13 +9,25 @@ import (
 const defaultTimeoutOnError = 5 * time.Second
 
 // Error represents a generic gogram error.
+//
+// A known Telegram description has its own Error that is a kind of the
+// error of its status code, so errors.Is matches both:
+// ErrBadRequestChatNotFound is also an ErrBadRequest.
 type Error struct {
 	Code int
 	Text string
+
+	kindOf *Error // the general error this one is a kind of, see Is
 }
 
 func (e *Error) Error() string {
 	return e.Text
+}
+
+// Is reports whether e is a kind of target: ErrBadRequestChatNotFound is
+// an ErrBadRequest. It does not wrap target, so errors.Unwrap returns nil.
+func (e *Error) Is(target error) bool {
+	return e.kindOf != nil && target == e.kindOf
 }
 
 // APIError represents a Telegram API error with a description.
@@ -71,6 +83,21 @@ func NewError(code int, text string) error {
 	return &Error{Code: code, Text: text}
 }
 
+// newKindError creates the Error of a known description: a kind of kindOf,
+// with its status code.
+func newKindError(kindOf *Error, text string) error {
+	return &Error{Code: kindOf.Code, Text: text, kindOf: kindOf}
+}
+
+// Status errors that known descriptions are kinds of. Typed *Error, unlike
+// the exported errors they back, so newKindError takes no other error.
+var (
+	errBadRequest = &Error{Code: http.StatusBadRequest, Text: http.StatusText(http.StatusBadRequest)}
+	errForbidden  = &Error{Code: http.StatusForbidden, Text: http.StatusText(http.StatusForbidden)}
+	errNotFound   = &Error{Code: http.StatusNotFound, Text: http.StatusText(http.StatusNotFound)}
+	errConflict   = &Error{Code: http.StatusConflict, Text: http.StatusText(http.StatusConflict)}
+)
+
 func genError(code int, text, description string, params *ResponseParameters) error {
 	switch code {
 	case http.StatusBadRequest:
@@ -82,7 +109,7 @@ func genError(code int, text, description string, params *ResponseParameters) er
 		}
 
 		return &APIError{
-			Err:         errors.Join(ErrBadRequest, genErrorBadRequest(description)),
+			Err:         genErrorBadRequest(description),
 			Description: description,
 		}
 
@@ -94,19 +121,19 @@ func genError(code int, text, description string, params *ResponseParameters) er
 
 	case http.StatusForbidden:
 		return &APIError{
-			Err:         ErrForbidden,
+			Err:         genErrorForbidden(description),
 			Description: description,
 		}
 
 	case http.StatusNotFound:
 		return &APIError{
-			Err:         errors.Join(ErrNotFound, genErrorNotFound(description)),
+			Err:         genErrorNotFound(description),
 			Description: description,
 		}
 
 	case http.StatusConflict:
 		return &APIError{
-			Err:         errors.Join(ErrConflict, genErrorConflict(description)),
+			Err:         genErrorConflict(description),
 			Description: description,
 		}
 
@@ -159,15 +186,15 @@ func genError(code int, text, description string, params *ResponseParameters) er
 // Base API errors returned by Telegram.
 var (
 	// ErrBadRequest indicates an invalid request payload or parameters.
-	ErrBadRequest = NewError(http.StatusBadRequest, http.StatusText(http.StatusBadRequest))
+	ErrBadRequest error = errBadRequest
 	// ErrUnauthorized indicates missing or invalid authentication.
 	ErrUnauthorized = NewError(http.StatusUnauthorized, http.StatusText(http.StatusUnauthorized))
 	// ErrForbidden indicates that the operation is not allowed.
-	ErrForbidden = NewError(http.StatusForbidden, http.StatusText(http.StatusForbidden))
+	ErrForbidden error = errForbidden
 	// ErrNotFound indicates that the requested resource does not exist.
-	ErrNotFound = NewError(http.StatusNotFound, http.StatusText(http.StatusNotFound))
+	ErrNotFound error = errNotFound
 	// ErrConflict indicates a conflicting request state.
-	ErrConflict = NewError(http.StatusConflict, http.StatusText(http.StatusConflict))
+	ErrConflict error = errConflict
 	// ErrTooManyRequests indicates that rate limits were exceeded.
 	ErrTooManyRequests = NewError(http.StatusTooManyRequests, http.StatusText(http.StatusTooManyRequests))
 	// ErrInternalServerError indicates an internal Telegram server error.
@@ -195,7 +222,12 @@ const (
 	errTextChatNotFound         = "Bad Request: chat not found"
 	errTextFileMustBeNonEmpty   = "Bad Request: file must be non-empty"
 	errTextFrozenMethodInvalid  = "Bad Request: FROZEN_METHOD_INVALID"
+	errTextUserNotFound         = "Bad Request: user not found"
+	errTextPeerIDInvalid        = "Bad Request: PEER_ID_INVALID"
 	errTextBotBlockedByUser     = "Forbidden: bot was blocked by the user"
+	errTextUserDeactivated      = "Forbidden: user is deactivated"
+	errTextCantInitiate         = "Forbidden: bot can't initiate conversation with a user"
+	errTextCantSendToBots       = "Forbidden: bot can't send messages to bots"
 	errTextBanned               = "Contact https://t.me/BotSupport for assistance"
 	errTextConflictWithBot      = "Conflict: terminated by other getUpdates request; make sure that only one bot instance is running"
 	errTextEOF                  = "EOF"
@@ -205,21 +237,27 @@ const (
 // Known custom bad request errors returned by Telegram.
 var (
 	// ErrBadRequestWrongRemoteFileIdentifierSpecified indicates a malformed file_id.
-	ErrBadRequestWrongRemoteFileIdentifierSpecified = NewError(http.StatusBadRequest, errTextWrongRemoteFileID)
+	ErrBadRequestWrongRemoteFileIdentifierSpecified = newKindError(errBadRequest, errTextWrongRemoteFileID)
 	// ErrBadRequestCantUseFileOfTypeDocumentAsPhoto indicates a document file_id sent as a photo.
-	ErrBadRequestCantUseFileOfTypeDocumentAsPhoto = NewError(http.StatusBadRequest, errTextDocumentAsPhoto)
+	ErrBadRequestCantUseFileOfTypeDocumentAsPhoto = newKindError(errBadRequest, errTextDocumentAsPhoto)
 	// ErrBadRequestParticipantIDInvalid indicates the bot cannot access this user yet.
-	ErrBadRequestParticipantIDInvalid = NewError(http.StatusBadRequest, errTextParticipantIDInvalid)
+	ErrBadRequestParticipantIDInvalid = newKindError(errBadRequest, errTextParticipantIDInvalid)
 	// ErrBadRequestChatNotFound indicates that the target chat does not exist or is inaccessible.
-	ErrBadRequestChatNotFound = NewError(http.StatusBadRequest, errTextChatNotFound)
+	ErrBadRequestChatNotFound = newKindError(errBadRequest, errTextChatNotFound)
 	// ErrBadRequestFileMustBeNonEmpty indicates that an uploaded file is empty.
-	ErrBadRequestFileMustBeNonEmpty = NewError(http.StatusBadRequest, errTextFileMustBeNonEmpty)
+	ErrBadRequestFileMustBeNonEmpty = newKindError(errBadRequest, errTextFileMustBeNonEmpty)
 	// ErrBadRequestFrozenMethodInvalid indicates that Telegram froze the bot
 	// (usually its owner's account) and allows only a few methods; others fail
 	// until the freeze is lifted, so retrying does not help.
-	ErrBadRequestFrozenMethodInvalid = NewError(http.StatusBadRequest, errTextFrozenMethodInvalid)
+	ErrBadRequestFrozenMethodInvalid = newKindError(errBadRequest, errTextFrozenMethodInvalid)
+	// ErrBadRequestUserNotFound indicates that the bot does not know this user.
+	ErrBadRequestUserNotFound = newKindError(errBadRequest, errTextUserNotFound)
+	// ErrBadRequestPeerIDInvalid indicates that the bot has never seen this chat
+	// or user, or the identifier is malformed.
+	ErrBadRequestPeerIDInvalid = newKindError(errBadRequest, errTextPeerIDInvalid)
 )
 
+// genErrorBadRequest returns the error of a known description, or ErrBadRequest.
 func genErrorBadRequest(description string) error {
 	switch description {
 	case errTextWrongRemoteFileID:
@@ -240,42 +278,95 @@ func genErrorBadRequest(description string) error {
 	case errTextFrozenMethodInvalid:
 		return ErrBadRequestFrozenMethodInvalid
 
+	case errTextUserNotFound:
+		return ErrBadRequestUserNotFound
+
+	case errTextPeerIDInvalid:
+		return ErrBadRequestPeerIDInvalid
+
 	default:
-		return nil
+		return ErrBadRequest
 	}
 }
 
 // Forbidden errors returned by Telegram.
 var (
 	// ErrForbiddenBotWasBlockedByTheUser indicates that the user blocked the bot.
-	ErrForbiddenBotWasBlockedByTheUser = NewError(http.StatusForbidden, errTextBotBlockedByUser)
+	ErrForbiddenBotWasBlockedByTheUser = newKindError(errForbidden, errTextBotBlockedByUser)
+	// ErrForbiddenUserIsDeactivated indicates that the user deleted the account
+	// or Telegram banned it.
+	ErrForbiddenUserIsDeactivated = newKindError(errForbidden, errTextUserDeactivated)
+	// ErrForbiddenBotCantInitiateConversation indicates that the user never
+	// started the bot.
+	ErrForbiddenBotCantInitiateConversation = newKindError(errForbidden, errTextCantInitiate)
+	// ErrForbiddenBotCantSendMessagesToBots indicates that the chat is another bot.
+	ErrForbiddenBotCantSendMessagesToBots = newKindError(errForbidden, errTextCantSendToBots)
 )
+
+// genErrorForbidden returns the error of a known description, or ErrForbidden.
+func genErrorForbidden(description string) error {
+	switch description {
+	case errTextBotBlockedByUser:
+		return ErrForbiddenBotWasBlockedByTheUser
+
+	case errTextUserDeactivated:
+		return ErrForbiddenUserIsDeactivated
+
+	case errTextCantInitiate:
+		return ErrForbiddenBotCantInitiateConversation
+
+	case errTextCantSendToBots:
+		return ErrForbiddenBotCantSendMessagesToBots
+
+	default:
+		return ErrForbidden
+	}
+}
+
+// IsRecipientUnreachable reports whether err means the bot cannot send to
+// the chat until the other side acts: any 403 (the user blocked or never
+// started the bot, deleted the account, or the bot left the group) or a 400
+// saying the bot does not know the chat (chat not found, user not found,
+// PEER_ID_INVALID, PARTICIPANT_ID_INVALID). Retrying the same call does not
+// help; another bot the user has started may still reach them.
+//
+// A misconfigured token or chat ID gives the same errors for every chat, so
+// a burst of them points at the caller rather than at the recipients.
+func IsRecipientUnreachable(err error) bool {
+	return errors.Is(err, ErrForbidden) ||
+		errors.Is(err, ErrBadRequestChatNotFound) ||
+		errors.Is(err, ErrBadRequestUserNotFound) ||
+		errors.Is(err, ErrBadRequestPeerIDInvalid) ||
+		errors.Is(err, ErrBadRequestParticipantIDInvalid)
+}
 
 // Not-found flavored errors returned by Telegram.
 var (
 	// ErrNotFoundBanned indicates that the bot has been banned.
-	ErrNotFoundBanned = NewError(http.StatusNotFound, errTextBanned)
+	ErrNotFoundBanned = newKindError(errNotFound, errTextBanned)
 )
 
+// genErrorNotFound returns the error of a known description, or ErrNotFound.
 func genErrorNotFound(description string) error {
 	switch description {
 	case errTextBanned:
 		return ErrNotFoundBanned
 
 	default:
-		return nil
+		return ErrNotFound
 	}
 }
 
 // Conflict errors returned by Telegram.
 var (
 	// ErrConflictWithBot indicates another getUpdates consumer is already running.
-	ErrConflictWithBot = NewError(http.StatusConflict, errTextConflictWithBot)
+	ErrConflictWithBot = newKindError(errConflict, errTextConflictWithBot)
 	// ErrConflictWebhookActive indicates getUpdates was called while a webhook is set;
 	// [Client.Start] deletes the webhook and retries on it.
-	ErrConflictWebhookActive = NewError(http.StatusConflict, errTextConflictWebhook)
+	ErrConflictWebhookActive = newKindError(errConflict, errTextConflictWebhook)
 )
 
+// genErrorConflict returns the error of a known description, or ErrConflict.
 func genErrorConflict(description string) error {
 	switch description {
 	case errTextConflictWithBot:
@@ -285,6 +376,6 @@ func genErrorConflict(description string) error {
 		return ErrConflictWebhookActive
 
 	default:
-		return nil
+		return ErrConflict
 	}
 }
