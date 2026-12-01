@@ -101,21 +101,28 @@ func FromBytes(name string, data []byte) InputFile {
 // ErrFileDownload indicates that FromURL could not fetch the file.
 var ErrFileDownload = errors.New("gogram: file download failed")
 
-// AppendText implements encoding.TextAppender interface.
-func (r *InputFile) AppendText(buf []byte) ([]byte, error) {
-	switch {
-	case r.FileID != "":
-		return append(buf, r.FileID...), nil
-
-	case r.FileURL != "":
-		return append(buf, r.FileURL...), nil
-
-	case r.File != nil || r.Open != nil:
-		return append(append(buf, "attach://"...), r.fieldName...), nil
-
-	default:
-		return buf, nil
+// reference returns what f is sent by instead of an upload: its FileID,
+// else its FileURL, else "".
+func (r *InputFile) reference() string {
+	if r.FileID != "" {
+		return r.FileID
 	}
+
+	return r.FileURL
+}
+
+// AppendText implements encoding.TextAppender interface. JSON parameters
+// carry an InputFile as this text, through MarshalText.
+func (r *InputFile) AppendText(buf []byte) ([]byte, error) {
+	if ref := r.reference(); ref != "" {
+		return append(buf, ref...), nil
+	}
+
+	if r.File != nil || r.Open != nil {
+		return append(append(buf, "attach://"...), r.fieldName...), nil
+	}
+
+	return buf, nil
 }
 
 // MarshalText implements encoding.TextMarshaler interface.

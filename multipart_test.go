@@ -323,3 +323,66 @@ func TestMultipart_StaleAttemptCannotStealRetry(t *testing.T) {
 		t.Fatalf("retry has no document")
 	}
 }
+
+var errOpenedFileID = errors.New("opened a file sent by file_id")
+
+// A file sent by file_id or URL goes into the form as a text field, before
+// any upload: the field used to be left out, so Telegram got no file.
+func TestMultipart_FileIDAndURLAreTextFields(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		photo gogram.InputFile
+		want  string
+	}{
+		{name: "file_id", photo: gogram.InputFile{FileID: "AgAC"}, want: "AgAC"},
+		{name: "url", photo: gogram.InputFile{FileURL: "https://example.com/p.jpg"}, want: "https://example.com/p.jpg"},
+		{
+			name: "file_id before upload",
+			photo: gogram.InputFile{FileID: "AgAC", Open: func(context.Context) (io.ReadCloser, error) {
+				return nil, errOpenedFileID
+			}},
+			want: "AgAC",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			client, err := gogram.NewClient(testToken, gogram.WithHTTPClient(&http.Client{
+				Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+					_, params, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
+					if err != nil {
+						t.Errorf("content type: %v", err)
+					}
+
+					form, err := multipart.NewReader(req.Body, params["boundary"]).ReadForm(1 << 20)
+					if err != nil {
+						return nil, err
+					}
+
+					if got := form.Value["photo"]; len(got) != 1 || got[0] != tt.want {
+						t.Errorf("photo field = %q, want %q", got, tt.want)
+					}
+					if len(form.File) != 0 {
+						t.Errorf("uploaded %d files", len(form.File))
+					}
+
+					resp := testResponse{OK: true, Result: []byte(`{"message_id":1,"date":1,"chat":{"id":7,"type":"private"}}`)}
+
+					return jsonHTTPResponse(t, &resp), nil
+				}),
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = client.SendPhoto(t.Context(), &gogram.SendPhotoParams{ChatID: gogram.ChatID{ID: 7}, Photo: tt.photo})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

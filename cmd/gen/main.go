@@ -117,7 +117,7 @@ func (field Field) FileUploadCode(types map[string]Type) string {
 	fieldExpr := "params." + fieldTitle
 
 	if fieldType == "InputFile" {
-		inputFileUploadCode(buffer, fieldExpr, fmt.Sprintf("%q", field.Name), field.IsRequired)
+		inputFileUploadCode(buffer, "writeFormInputFile", fieldExpr, fmt.Sprintf("%q", field.Name), field.IsRequired)
 
 		if buffer.Len() != 0 {
 			return buffer.String()

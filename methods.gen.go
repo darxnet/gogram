@@ -10988,7 +10988,7 @@ func (c *Client) SendAnimation(ctx context.Context, params *SendAnimationParams)
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Animation, "animation")
+			err = writeFormInputFile(ctx, writer, body, &params.Animation, "animation")
 			if err != nil {
 				return
 			}
@@ -11021,7 +11021,7 @@ func (c *Client) SendAnimation(ctx context.Context, params *SendAnimationParams)
 
 		{
 			if params.Thumbnail != nil {
-				err = createFormFileFromInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
+				err = writeFormInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
 				if err != nil {
 					return
 				}
@@ -11521,7 +11521,7 @@ func (c *Client) SendAudio(ctx context.Context, params *SendAudioParams) (ret *M
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Audio, "audio")
+			err = writeFormInputFile(ctx, writer, body, &params.Audio, "audio")
 			if err != nil {
 				return
 			}
@@ -11582,7 +11582,7 @@ func (c *Client) SendAudio(ctx context.Context, params *SendAudioParams) (ret *M
 
 		{
 			if params.Thumbnail != nil {
-				err = createFormFileFromInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
+				err = writeFormInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
 				if err != nil {
 					return
 				}
@@ -12797,7 +12797,7 @@ func (c *Client) SendDocument(ctx context.Context, params *SendDocumentParams) (
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Document, "document")
+			err = writeFormInputFile(ctx, writer, body, &params.Document, "document")
 			if err != nil {
 				return
 			}
@@ -12806,7 +12806,7 @@ func (c *Client) SendDocument(ctx context.Context, params *SendDocumentParams) (
 
 		{
 			if params.Thumbnail != nil {
-				err = createFormFileFromInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
+				err = writeFormInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
 				if err != nil {
 					return
 				}
@@ -14139,7 +14139,7 @@ func (c *Client) SendLivePhoto(ctx context.Context, params *SendLivePhotoParams)
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.LivePhoto, "live_photo")
+			err = writeFormInputFile(ctx, writer, body, &params.LivePhoto, "live_photo")
 			if err != nil {
 				return
 			}
@@ -14147,7 +14147,7 @@ func (c *Client) SendLivePhoto(ctx context.Context, params *SendLivePhotoParams)
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Photo, "photo")
+			err = writeFormInputFile(ctx, writer, body, &params.Photo, "photo")
 			if err != nil {
 				return
 			}
@@ -16119,7 +16119,7 @@ func (c *Client) SendPhoto(ctx context.Context, params *SendPhotoParams) (ret *M
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Photo, "photo")
+			err = writeFormInputFile(ctx, writer, body, &params.Photo, "photo")
 			if err != nil {
 				return
 			}
@@ -18072,7 +18072,7 @@ func (c *Client) SendSticker(ctx context.Context, params *SendStickerParams) (re
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Sticker, "sticker")
+			err = writeFormInputFile(ctx, writer, body, &params.Sticker, "sticker")
 			if err != nil {
 				return
 			}
@@ -18911,7 +18911,7 @@ func (c *Client) SendVideo(ctx context.Context, params *SendVideoParams) (ret *M
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Video, "video")
+			err = writeFormInputFile(ctx, writer, body, &params.Video, "video")
 			if err != nil {
 				return
 			}
@@ -18944,7 +18944,7 @@ func (c *Client) SendVideo(ctx context.Context, params *SendVideoParams) (ret *M
 
 		{
 			if params.Thumbnail != nil {
-				err = createFormFileFromInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
+				err = writeFormInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
 				if err != nil {
 					return
 				}
@@ -18954,7 +18954,7 @@ func (c *Client) SendVideo(ctx context.Context, params *SendVideoParams) (ret *M
 
 		{
 			if params.Cover != nil {
-				err = createFormFileFromInputFile(ctx, writer, body, params.Cover, "cover")
+				err = writeFormInputFile(ctx, writer, body, params.Cover, "cover")
 				if err != nil {
 					return
 				}
@@ -19416,7 +19416,7 @@ func (c *Client) SendVideoNote(ctx context.Context, params *SendVideoNoteParams)
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.VideoNote, "video_note")
+			err = writeFormInputFile(ctx, writer, body, &params.VideoNote, "video_note")
 			if err != nil {
 				return
 			}
@@ -19441,7 +19441,7 @@ func (c *Client) SendVideoNote(ctx context.Context, params *SendVideoNoteParams)
 
 		{
 			if params.Thumbnail != nil {
-				err = createFormFileFromInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
+				err = writeFormInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
 				if err != nil {
 					return
 				}
@@ -19847,7 +19847,7 @@ func (c *Client) SendVoice(ctx context.Context, params *SendVoiceParams) (ret *M
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Voice, "voice")
+			err = writeFormInputFile(ctx, writer, body, &params.Voice, "voice")
 			if err != nil {
 				return
 			}
@@ -21069,7 +21069,7 @@ func (c *Client) SetChatPhoto(ctx context.Context, params *SetChatPhotoParams) (
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Photo, "photo")
+			err = writeFormInputFile(ctx, writer, body, &params.Photo, "photo")
 			if err != nil {
 				return
 			}
@@ -22617,7 +22617,7 @@ func (c *Client) SetStickerSetThumbnail(ctx context.Context, params *SetStickerS
 
 		{
 			if params.Thumbnail != nil {
-				err = createFormFileFromInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
+				err = writeFormInputFile(ctx, writer, body, params.Thumbnail, "thumbnail")
 				if err != nil {
 					return
 				}
@@ -22928,7 +22928,7 @@ func (c *Client) SetWebhook(ctx context.Context, params *SetWebhookParams) (ret 
 
 		{
 			if params.Certificate != nil {
-				err = createFormFileFromInputFile(ctx, writer, body, params.Certificate, "certificate")
+				err = writeFormInputFile(ctx, writer, body, params.Certificate, "certificate")
 				if err != nil {
 					return
 				}
@@ -23945,7 +23945,7 @@ func (c *Client) UploadStickerFile(ctx context.Context, params *UploadStickerFil
 		}
 
 		{
-			err = createFormFileFromInputFile(ctx, writer, body, &params.Sticker, "sticker")
+			err = writeFormInputFile(ctx, writer, body, &params.Sticker, "sticker")
 			if err != nil {
 				return
 			}
