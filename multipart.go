@@ -168,10 +168,28 @@ func (b *multipartBody) Err() error {
 	return b.err
 }
 
+// writeFormInputFile puts f, a parameter of the method itself, into the
+// form: a file_id or URL as a text field, see [InputFile.reference], an
+// upload as a file part.
+func writeFormInputFile(
+	ctx context.Context,
+	w *multipart.Writer,
+	b *multipartBody,
+	f *InputFile,
+	name string,
+) error {
+	if ref := f.reference(); ref != "" {
+		return w.WriteField(name, ref)
+	}
+
+	return createFormFileFromInputFile(ctx, w, b, f, name)
+}
+
 // createFormFileFromInputFile streams an uploaded file into the form.
 // Open is preferred: it can be called again on a retry. A plain File
 // reader is consumed by the first attempt and marks the body as not
-// rewindable.
+// rewindable. A file sent by FileID or FileURL has nothing to upload: a
+// JSON parameter carries it as text, see [InputFile.AppendText].
 func createFormFileFromInputFile(
 	ctx context.Context,
 	w *multipart.Writer,
@@ -179,7 +197,7 @@ func createFormFileFromInputFile(
 	f *InputFile,
 	name string,
 ) error {
-	if f.File == nil && f.Open == nil {
+	if f.reference() != "" || f.File == nil && f.Open == nil {
 		return nil
 	}
 

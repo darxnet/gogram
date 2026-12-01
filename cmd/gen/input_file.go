@@ -5,18 +5,21 @@ import (
 	"fmt"
 )
 
-func inputFileUploadCode(buffer *bytes.Buffer, expr, name string, required bool) {
+// inputFileUploadCode writes the code putting the file expr into the form
+// with the helper write: writeFormInputFile for a parameter of the method,
+// createFormFileFromInputFile for a file inside a JSON parameter.
+func inputFileUploadCode(buffer *bytes.Buffer, write, expr, name string, required bool) {
 	if !required {
 		_, _ = fmt.Fprintf(buffer, "if %s != nil {\n", expr)
 	} else {
 		expr = "&" + expr
 	}
 
-	_, _ = fmt.Fprintf(buffer, `err = createFormFileFromInputFile(ctx, writer, body, %s, %s)
+	_, _ = fmt.Fprintf(buffer, `err = %s(ctx, writer, body, %s, %s)
 		if err != nil {
 		    return
 		}
-		`, expr, name)
+		`, write, expr, name)
 
 	if !required {
 		_, _ = buffer.WriteString("}\n")
@@ -45,7 +48,7 @@ func inputFileFieldsCode(buffer *bytes.Buffer, fields []Field, exprPrefix, nameP
 
 		if toType(field.Type, true) == "InputFile" {
 			found = true
-			inputFileUploadCode(buffer, expr, name, field.IsRequired)
+			inputFileUploadCode(buffer, "createFormFileFromInputFile", expr, name, field.IsRequired)
 		}
 	}
 
