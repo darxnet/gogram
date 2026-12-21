@@ -8,6 +8,8 @@ import (
 // Start starts the client and listens for updates using long polling.
 // It returns nil when ctx is cancelled or Stop is called, the context error
 // on deadline, and the API error when the bot is unauthorized or banned.
+// Before returning it handles the updates already received; see [Client.Stop]
+// for which calls still work in those handlers.
 func (c *Client) Start(ctx context.Context, params *GetUpdatesParams) error {
 	innerCtx, state, err := c.beginRun(ctx)
 	if err != nil {

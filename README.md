@@ -117,6 +117,13 @@ msg, err := ctx.Client().SendMessage(ctx.Detached(), ctx.NewSendMessageParams("w
 `Detached()` is the update's context without cancellation: an API call
 started by a handler finishes even while the bot shuts down.
 
+On shutdown (`client.Stop()` or the context passed to `Start` is cancelled)
+the updates already received are still handled, but their `ctx` is already
+cancelled. Context methods such as `ctx.SendMessage` and `ctx.Reply` use
+`Detached()` and still work; a call that takes `ctx` itself (a client method,
+the FSM storage, your own database query) fails with `context.Canceled`.
+Pass `ctx.Detached()` to the calls that must finish, with a timeout of your own.
+
 Options are plain closures and cost no allocation:
 
 ```go

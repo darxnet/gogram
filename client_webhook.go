@@ -30,7 +30,8 @@ var (
 // of worker pool as polling (see [WithWorkers]), so a slow handler never
 // makes Telegram retry the delivery, and updates of one chat stay ordered.
 // The webhook stays registered: a later [Client.Start] removes it when
-// getUpdates reports the conflict.
+// getUpdates reports the conflict. Updates already accepted are handled
+// before it returns; see [Client.Stop] for which calls still work then.
 func (c *Client) StartWebhook(ctx context.Context, addr string, params *SetWebhookParams) error {
 	if addr == "" {
 		return ErrInvalidWebhookAddr
