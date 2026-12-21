@@ -268,6 +268,27 @@ cal.Handle(router.RouterGroup, func(ctx *gogram.Context, _ *gogram.CallbackQuery
 })
 ```
 
+## Mini Apps
+
+A Mini App calls the bot's own HTTP backend, not the Bot API, and sends
+`Telegram.WebApp.initData` along. `webapp.Validate` checks its hash with the
+bot token and returns the user who opened the app; `maxAge` bounds how long
+a leaked string can be replayed (0 skips the check):
+
+```go
+data, err := webapp.Validate(r.Header.Get("X-Init-Data"), botToken, time.Hour)
+if err != nil { // webapp.ErrMalformed, ErrInvalid or ErrExpired
+	http.Error(w, "unauthorized", http.StatusUnauthorized)
+	return
+}
+// data.User.ID, data.QueryID (for answerWebAppQuery), data.StartParam, ...
+```
+
+A service without the bot token checks the Ed25519 signature instead:
+`webapp.ValidateThirdParty(initData, botID, webapp.ProductionKey, time.Hour)`.
+Data sent with `Telegram.WebApp.sendData` arrives as an ordinary message
+with `msg.WebAppData` set; its sender is trustworthy, its content is not.
+
 ## Flood control, logging, custom transports
 
 API calls go through a chain of transformers ending in the HTTP transport:
