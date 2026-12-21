@@ -143,6 +143,93 @@ func TestContext_FSM_SetInvalidatesMemo(t *testing.T) {
 	}
 }
 
+// cancelAwareStorer fails every call whose context is done, like a store
+// that passes ctx to its database driver (sqlstore).
+type cancelAwareStorer struct {
+	countingStorer
+}
+
+func (s *cancelAwareStorer) SetState(ctx context.Context, _, _ int64, state gogram.State) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	s.state = state
+
+	return nil
+}
+
+func (s *cancelAwareStorer) GetState(ctx context.Context, userID, chatID int64) (gogram.State, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+
+	return s.countingStorer.GetState(ctx, userID, chatID)
+}
+
+func (s *cancelAwareStorer) Finish(ctx context.Context, _, _ int64) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	s.state = ""
+
+	return nil
+}
+
+// An update drained after Stop runs under a cancelled context. Its state
+// must still route it and the Context state methods must still work, or a
+// step of a conversation lands in the wrong handler during shutdown.
+func TestFSM_WorksWhileStoppedRunDrains(t *testing.T) {
+	t.Parallel()
+
+	storer := &cancelAwareStorer{countingStorer{state: "awaiting-name"}}
+
+	client, err := gogram.NewClient(testToken, gogram.WithStateStore(storer))
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+
+	var handled string
+
+	r := gogram.NewRouter()
+	r.HandleOnMessage(func(ctx *gogram.Context, _ *gogram.Message) error {
+		handled = "name step"
+
+		if err := ctx.SetState("awaiting-age"); err != nil {
+			t.Errorf("SetState: %v", err)
+		}
+
+		if state, err := ctx.State(); err != nil || state != "awaiting-age" {
+			t.Errorf("State: got %q, %v; want awaiting-age, nil", state, err)
+		}
+
+		if err := ctx.FinishState(); err != nil {
+			t.Errorf("FinishState: %v", err)
+		}
+
+		return nil
+	}, gogram.FilterState("awaiting-name"))
+	r.HandleOnMessage(func(*gogram.Context, *gogram.Message) error {
+		handled = "fallback"
+		return nil
+	})
+
+	runCtx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	update := &gogram.Update{Message: &gogram.Message{From: &gogram.User{ID: 7}, Chat: gogram.Chat{ID: 7}}}
+	r.Process(gogram.NewTestContext(runCtx, client, update))
+
+	if handled != "name step" {
+		t.Fatalf("handled by %q, want name step", handled)
+	}
+
+	if storer.state != "" {
+		t.Fatalf("state after FinishState: got %q, want empty", storer.state)
+	}
+}
+
 func TestWithStorer_Default(t *testing.T) {
 	t.Parallel()
 

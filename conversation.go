@@ -11,6 +11,9 @@ var ErrNoUser = errors.New("gogram: update has no user")
 
 // State returns the FSM state of the current user in the current chat, ""
 // when there is none. The value is memoized for the rest of the update.
+//
+// State, SetState and FinishState call the store with [Context.Detached],
+// like the other Context methods, so they work while a stopped run drains.
 func (ctx *Context) State() (State, error) {
 	if state, ok := ctx.loadState(); ok {
 		return state, nil
@@ -21,7 +24,7 @@ func (ctx *Context) State() (State, error) {
 		return "", ErrNoUser
 	}
 
-	return f.State(ctx.context)
+	return f.State(ctx.Detached())
 }
 
 // SetState moves the current user to state; "" is the same as FinishState.
@@ -35,7 +38,9 @@ func (ctx *Context) SetState(state State) error {
 		return ErrNoUser
 	}
 
-	return f.Set(ctx, state)
+	ctx.fsm.loaded = false
+
+	return f.Set(ctx.Detached(), state)
 }
 
 // FinishState clears the current user's state.
@@ -45,7 +50,9 @@ func (ctx *Context) FinishState() error {
 		return ErrNoUser
 	}
 
-	return f.Finish(ctx)
+	ctx.fsm.loaded = false
+
+	return f.Finish(ctx.Detached())
 }
 
 // FilterStateIn matches when the user is in any of the given states.
