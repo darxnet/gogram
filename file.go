@@ -33,18 +33,18 @@ func (c *Client) ReceiveFileReader(ctx context.Context, file *File) (io.ReadClos
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, http.NoBody)
 	if err != nil {
-		return nil, fmt.Errorf("gogram: failed to create request: %w", c.redact(err))
+		return nil, fmt.Errorf("gogram: create file request: %w", c.redact(err))
 	}
 
 	resp, err := c.do(req)
 	if err != nil {
-		return nil, fmt.Errorf("gogram: failed to download file: %w", err)
+		return nil, fmt.Errorf("gogram: download file: %w", err)
 	}
 
 	if resp.StatusCode != http.StatusOK {
 		_ = resp.Body.Close()
 		err := NewError(resp.StatusCode, resp.Status)
-		return nil, fmt.Errorf("gogram: failed to download file: %w", err)
+		return nil, fmt.Errorf("gogram: download file: %w", err)
 	}
 
 	return resp.Body, nil
@@ -67,35 +67,35 @@ func (c *Client) DownloadFile(ctx context.Context, file *File, path string) erro
 	if err != nil {
 		return err
 	}
-	defer rc.Close() //nolint:errcheck
+	defer func() { _ = rc.Close() }()
 
 	dir := filepath.Dir(path)
 	isRenamed := false
 
 	tmpFile, err := os.CreateTemp(dir, "*.gogram.tmp")
 	if err != nil {
-		return fmt.Errorf("gogram: failed to create temporary file: %w", err)
+		return fmt.Errorf("gogram: create temporary file: %w", err)
 	}
 	defer func() {
 		if !isRenamed {
 			_ = os.Remove(tmpFile.Name()) //nolint:gosec // G703: path traversal
 		}
 	}()
-	defer tmpFile.Close() //nolint:errcheck
+	defer func() { _ = tmpFile.Close() }() // a no-op after the explicit Close below
 
 	_, err = io.Copy(tmpFile, rc)
 	if err != nil {
-		return fmt.Errorf("gogram: failed to copy to temporary file: %w", err)
+		return fmt.Errorf("gogram: copy to temporary file: %w", err)
 	}
 
 	err = tmpFile.Close()
 	if err != nil {
-		return fmt.Errorf("gogram: failed to close temporary file: %w", err)
+		return fmt.Errorf("gogram: close temporary file: %w", err)
 	}
 
 	err = os.Rename(tmpFile.Name(), path) //nolint:gosec // G703: path traversal
 	if err != nil {
-		return fmt.Errorf("gogram: failed to rename temporary file: %w", err)
+		return fmt.Errorf("gogram: rename temporary file: %w", err)
 	}
 
 	isRenamed = true
