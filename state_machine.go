@@ -210,7 +210,11 @@ func (ctx *Context) loadState() (State, bool) {
 		return "", false
 	}
 
-	state, err := f.State(ctx.context)
+	// Detached: routing an update that is drained after Stop must still see
+	// the user's state, or a store that honours cancellation (sqlstore)
+	// fails, the state filters say no, and the update reaches the wrong
+	// handler.
+	state, err := f.State(ctx.Detached())
 	if err != nil {
 		return "", false
 	}

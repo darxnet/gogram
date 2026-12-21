@@ -523,11 +523,11 @@ func (c *Client) SyncCommands(ctx context.Context) error {
 // Draining means every update already received is still handled, but under
 // a cancelled context: once the run stops (Stop, or the ctx passed to Start
 // or StartWebhook is done), the handler's ctx reports Done and Err. The
-// Context methods (ctx.SendMessage, ctx.Reply, ...) and AutoAnswer call the
-// API with [Context.Detached], so they still go through. Anything else that
-// takes the handler's ctx fails with context.Canceled: a Client method called
-// as ctx.Client().SendMessage(ctx, ...), the FSM storage, and the handler's
-// own database or HTTP calls. Pass ctx.Detached() to the calls that must
+// Context methods (ctx.SendMessage, ctx.Reply, ctx.SetState, ...), the state
+// filters and AutoAnswer use [Context.Detached], so they still go through.
+// Anything else that takes the handler's ctx fails with context.Canceled: a
+// Client method called as ctx.Client().SendMessage(ctx, ...), an FSM method
+// called as fsm.Set(ctx, ...), and the handler's own database or HTTP calls. Pass ctx.Detached() to the calls that must
 // finish during shutdown, and bound them with a timeout of your own.
 func (c *Client) Stop() {
 	if state := c.run.Load(); state != nil {
