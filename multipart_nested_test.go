@@ -178,6 +178,38 @@ func TestMultipart_NestedFiles(t *testing.T) {
 			},
 		},
 		{
+			name: "addStickerToSet upload", result: "true", want: []string{`"attach://`},
+			call: func(c *gogram.Client) error {
+				sticker := gogram.InputSticker{Sticker: upload("s.webp"), Format: "static", EmojiList: []string{"🙂"}}
+
+				_, err := c.AddStickerToSet(t.Context(), &gogram.AddStickerToSetParams{UserID: 7, Name: "s", Sticker: sticker})
+
+				return err
+			},
+		},
+		{
+			name: "replaceStickerInSet upload", result: "true", want: []string{`"attach://`},
+			call: func(c *gogram.Client) error {
+				sticker := gogram.InputSticker{Sticker: upload("s.webp"), Format: "static", EmojiList: []string{"🙂"}}
+
+				_, err := c.ReplaceStickerInSet(t.Context(), &gogram.ReplaceStickerInSetParams{
+					UserID: 7, Name: "s", OldSticker: "old", Sticker: sticker})
+
+				return err
+			},
+		},
+		{
+			name: "createNewStickerSet upload", result: "true", want: []string{`"attach://`},
+			call: func(c *gogram.Client) error {
+				sticker := gogram.InputSticker{Sticker: upload("s.webp"), Format: "static", EmojiList: []string{"🙂"}}
+
+				_, err := c.CreateNewStickerSet(t.Context(), &gogram.CreateNewStickerSetParams{
+					UserID: 7, Name: "s", Title: "t", Stickers: []gogram.InputSticker{sticker, sticker}})
+
+				return err
+			},
+		},
+		{
 			name: "postStory", result: `{"chat":{"id":7,"type":"private"},"id":1}`, want: []string{`"attach://`},
 			call: func(c *gogram.Client) error {
 				_, err := c.PostStory(t.Context(), &gogram.PostStoryParams{BusinessConnectionID: "b", ActivePeriod: 86400,
