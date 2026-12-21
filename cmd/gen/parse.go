@@ -13,6 +13,23 @@ const prefixArrayOf = "Array of "
 
 var replacerDescription = strings.NewReplacer("\n", "\n// ", ". ", ".\n// ")
 
+// versionRe matches a release heading in "Recent changes", such as
+// <strong>Bot API 10.5</strong>.
+var versionRe = regexp.MustCompile(`^Bot API (\d+\.\d+)$`)
+
+// parseVersion returns the newest Bot API version on the page, such as
+// "10.5", or "" when the page has none. "Recent changes" lists releases
+// newest first, so the first heading that matches is the current version.
+func parseVersion(root *html.Node) string {
+	for _, node := range findNodes(root, "strong") {
+		if m := versionRe.FindStringSubmatch(strings.TrimSpace(findText(node))); m != nil {
+			return m[1]
+		}
+	}
+
+	return ""
+}
+
 // alternativeRe matches "required if <field> isn't specified".
 var alternativeRe = regexp.MustCompile(`(?i)required if ([a-z_]+) isn't specified`)
 

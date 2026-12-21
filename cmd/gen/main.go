@@ -329,6 +329,7 @@ func (m Method) Multipart(types map[string]Type) bool {
 
 // Info aggregates parsed Telegram API types and methods.
 type Info struct {
+	Version string // Bot API version the page documents, such as "10.5"
 	Types   map[string]Type
 	Methods map[string]Method
 }
@@ -349,6 +350,13 @@ func main() {
 	info := parseInfo(root)
 	if len(info.Types)*len(info.Methods) == 0 {
 		log.Fatalln("cant find types/methods")
+	}
+
+	// The version goes into every file header; a page without one means the
+	// layout changed, and the generator stops rather than write a bad header.
+	info.Version = parseVersion(root)
+	if info.Version == "" {
+		log.Fatalln("cant find the Bot API version in Recent changes")
 	}
 
 	markOptionalFields(info)
